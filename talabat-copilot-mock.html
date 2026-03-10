@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talabat Grocery — Household Inventory Co-Pilot</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; }
+    @keyframes pulse-ring { 0% { transform: scale(1); opacity: 0.3; } 100% { transform: scale(2.2); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const ORANGE = "#FF5A00";
+    const ORANGE_LIGHT = "#FFF3EC";
+    const ORANGE_DARK = "#E04F00";
+    const GREEN = "#2CB67D";
+    const GREEN_LIGHT = "#E8F8F0";
+    const NAVY = "#1A1A2E";
+    const GRAY = {
+      50: "#FAFAFA", 100: "#F4F4F5", 200: "#E4E4E7", 300: "#D4D4D8",
+      400: "#A1A1AA", 500: "#71717A", 600: "#52525B", 700: "#3F3F46",
+      800: "#27272A", 900: "#18181B",
+    };
+
+    const PRODUCTS = {
+      staples: [
+        { id: 1, name: "Al Marai Full Fat Milk", size: "1L", price: 1.85, img: "\u{1F95B}", confidence: 0.97, category: "Dairy", autoAdded: true },
+        { id: 2, name: "Golden Eggs Large", size: "30 pack", price: 4.20, img: "\u{1F95A}", confidence: 0.95, category: "Dairy", autoAdded: true },
+        { id: 3, name: "Al Ain Water", size: "1.5L x6", price: 2.50, img: "\u{1F4A7}", confidence: 0.94, category: "Beverages", autoAdded: true },
+        { id: 4, name: "Lurpak Butter Unsalted", size: "200g", price: 3.10, img: "\u{1F9C8}", confidence: 0.92, category: "Dairy", autoAdded: true },
+      ],
+      complete: [
+        { id: 5, name: "Dettol Soap Bar", size: "4 pack", price: 3.40, img: "\u{1F9FC}", confidence: 0.82, category: "Household", predicted: true },
+        { id: 6, name: "Arabic Bread White", size: "6 pcs", price: 0.75, img: "\u{1FAD3}", confidence: 0.80, category: "Bakery", predicted: true },
+        { id: 7, name: "Almarai Yoghurt", size: "170g x6", price: 3.60, img: "\u{1FAD9}", confidence: 0.78, category: "Dairy", predicted: true },
+        { id: 8, name: "Sunflower Oil", size: "750ml", price: 4.90, img: "\u{1FAD7}", confidence: 0.75, category: "Pantry", predicted: true },
+        { id: 9, name: "Persil Detergent", size: "3L", price: 8.20, img: "\u{1F9F4}", confidence: 0.72, category: "Household", predicted: true },
+        { id: 10, name: "Basmati Rice", size: "2kg", price: 5.50, img: "\u{1F35A}", confidence: 0.70, category: "Pantry", predicted: true },
+      ],
+      discover: [
+        { id: 11, name: "Za'atar Manakeesh", size: "4 pcs", price: 2.80, img: "\u{1FAD3}", category: "Bakery", isNew: true, tag: "New in Bakery" },
+        { id: 12, name: "Organic Medjool Dates", size: "500g", price: 7.90, img: "\u{1F334}", category: "Snacks", isNew: true, tag: "Seasonal Pick" },
+        { id: 13, name: "Greek Yogurt Honey", size: "200g", price: 2.20, img: "\u{1F36F}", category: "Dairy", isNew: true, tag: "Pairs with your yoghurt" },
+      ],
+    };
+
+    const PulseRing = ({ color = ORANGE, size = 10 }) => (
+      <span style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", width: size, height: size }}>
+        <span style={{
+          position: "absolute", width: "100%", height: "100%", borderRadius: "50%",
+          background: color, opacity: 0.3, animation: "pulse-ring 2s ease-out infinite",
+        }} />
+        <span style={{ width: size * 0.6, height: size * 0.6, borderRadius: "50%", background: color }} />
+      </span>
+    );
+
+    const PhoneFrame = ({ children }) => (
+      <div style={{
+        width: 390, height: 844, borderRadius: 44, overflow: "hidden",
+        background: "#fff", position: "relative",
+        boxShadow: "0 50px 100px rgba(0,0,0,0.15), 0 20px 60px rgba(0,0,0,0.1), inset 0 0 0 1px rgba(0,0,0,0.06)",
+        border: "8px solid #1a1a1a",
+      }}>
+        <div style={{
+          height: 54, display: "flex", alignItems: "flex-end", justifyContent: "space-between",
+          padding: "0 28px 6px", background: "#fff", zIndex: 100, position: "relative",
+        }}>
+          <span style={{ fontSize: 15, fontWeight: 600, fontFamily: "system-ui" }}>9:41</span>
+          <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+            <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="3" width="3" height="9" rx="1" fill="#1a1a1a"/><rect x="4.5" y="2" width="3" height="10" rx="1" fill="#1a1a1a"/><rect x="9" y="0" width="3" height="12" rx="1" fill="#1a1a1a"/><rect x="13" y="0" width="3.5" height="12" rx="1" fill="#1a1a1a"/></svg>
+            <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="0" width="22" height="12" rx="2.5" stroke="#1a1a1a" strokeWidth="1" fill="none"/><rect x="1.5" y="1.5" width="17" height="9" rx="1.5" fill="#1a1a1a"/><rect x="23" y="4" width="2" height="4" rx="1" fill="#1a1a1a"/></svg>
+          </div>
+        </div>
+        <div style={{ height: 790, overflowY: "auto", overflowX: "hidden", position: "relative" }}>
+          {children}
+        </div>
+      </div>
+    );
+
+    const TabBar = ({ active, onTabChange }) => {
+      const tabs = [
+        { key: "home", label: "Home", icon: "\u{1F3E0}" },
+        { key: "browse", label: "Browse", icon: "\u{1F50D}" },
+        { key: "cart", label: "Cart", icon: "\u{1F6D2}" },
+        { key: "notif", label: "Co-Pilot", icon: "\u2728" },
+      ];
+      return (
+        <div style={{
+          position: "absolute", bottom: 0, left: 0, right: 0, height: 80,
+          background: "rgba(255,255,255,0.95)", backdropFilter: "blur(20px)",
+          borderTop: "1px solid " + GRAY[200], display: "flex",
+          padding: "8px 0 20px", zIndex: 50,
+        }}>
+          {tabs.map(t => (
+            <button key={t.key} onClick={() => onTabChange(t.key)} style={{
+              flex: 1, display: "flex", flexDirection: "column", alignItems: "center",
+              gap: 2, border: "none", background: "none", cursor: "pointer",
+              color: active === t.key ? ORANGE : GRAY[400], transition: "color 0.2s",
+            }}>
+              <span style={{ fontSize: 22 }}>{t.icon}</span>
+              <span style={{ fontSize: 10, fontWeight: active === t.key ? 700 : 500, fontFamily: "'DM Sans', sans-serif" }}>{t.label}</span>
+              {t.key === "cart" && (
+                <span style={{
+                  position: "absolute", top: 4, marginLeft: 22,
+                  background: ORANGE, color: "#fff", fontSize: 9, fontWeight: 700,
+                  width: 18, height: 18, borderRadius: 9, display: "flex",
+                  alignItems: "center", justifyContent: "center",
+                }}>4</span>
+              )}
+              {t.key === "notif" && <PulseRing color={ORANGE} size={8} />}
+            </button>
+          ))}
+        </div>
+      );
+    };
+
+    /* ─── PRODUCT CARD (shared) ─── */
+    const ProductCard = ({ p, badgeText, badgeColor, badgeBg, actionIcon, onAction, borderColor }) => (
+      <div style={{
+        width: 148, minWidth: 148, flexShrink: 0,
+        background: "#fff", borderRadius: 14,
+        border: "1px solid " + (borderColor || GRAY[200]),
+        position: "relative", overflow: "hidden",
+        transition: "border-color 0.2s",
+      }}>
+        <span style={{
+          position: "absolute", top: 8, left: 8, zIndex: 2,
+          fontSize: 9, fontWeight: 700, color: badgeColor,
+          background: badgeBg, borderRadius: 6, padding: "2px 6px",
+        }}>{badgeText}</span>
+        <div style={{
+          position: "absolute", top: 8, right: 8, zIndex: 2,
+          width: 28, height: 28, borderRadius: 14,
+          background: GRAY[100], display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 13, cursor: "pointer",
+        }}>{"\u2661"}</div>
+        <div style={{
+          height: 110, display: "flex", alignItems: "center", justifyContent: "center",
+          background: GRAY[50], fontSize: 44, position: "relative",
+        }}>
+          {p.img}
+          <button onClick={onAction} style={{
+            position: "absolute", bottom: -14, right: 10,
+            width: 28, height: 28, borderRadius: 14,
+            background: actionIcon === "\u2713" ? ORANGE : "#fff",
+            color: actionIcon === "\u2713" ? "#fff" : ORANGE,
+            border: actionIcon === "\u2713" ? "none" : "2px solid " + ORANGE,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: actionIcon === "\u2713" ? 18 : 16, fontWeight: 700, cursor: "pointer",
+            boxShadow: actionIcon === "\u2713" ? "0 2px 8px rgba(255,90,0,0.3)" : "0 2px 8px rgba(0,0,0,0.08)",
+            zIndex: 2, transition: "all 0.2s", padding: 0,
+          }}>{actionIcon}</button>
+        </div>
+        <div style={{ padding: "16px 10px 10px" }}>
+          <div style={{
+            fontSize: 12, fontWeight: 500, color: NAVY,
+            fontFamily: "'DM Sans', sans-serif",
+            lineHeight: 1.3, minHeight: 32,
+            overflow: "hidden", display: "-webkit-box",
+            WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
+          }}>{p.name}, {p.size}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginTop: 4 }}>
+            AED {p.price.toFixed(2)}
+          </div>
+        </div>
+      </div>
+    );
+
+    /* ─── HOME SCREEN ─── */
+    const HomeScreen = ({ onNavigate, onAddItem, addedItems }) => (
+      <div style={{ paddingBottom: 100 }}>
+        {/* Header */}
+        <div style={{
+          background: "linear-gradient(135deg, " + ORANGE + " 0%, " + ORANGE_DARK + " 100%)",
+          padding: "20px 20px 28px", color: "#fff", borderRadius: "0 0 28px 28px",
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <div>
+              <div style={{ fontSize: 13, opacity: 0.85, fontFamily: "'DM Sans', sans-serif" }}>Good morning,</div>
+              <div style={{ fontSize: 24, fontWeight: 700, fontFamily: "'Playfair Display', serif", letterSpacing: -0.5 }}>Ayman</div>
+            </div>
+            <div style={{
+              width: 42, height: 42, borderRadius: 21, background: "rgba(255,255,255,0.2)",
+              display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20,
+            }}>{"\u{1F464}"}</div>
+          </div>
+          <div style={{
+            background: "rgba(255,255,255,0.15)", borderRadius: 14, padding: "12px 16px",
+            display: "flex", alignItems: "center", gap: 10, backdropFilter: "blur(10px)",
+          }}>
+            <span style={{ fontSize: 18 }}>{"\u2728"}</span>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans', sans-serif" }}>Your Co-Pilot is ready</div>
+              <div style={{ fontSize: 11, opacity: 0.85 }}>Weekly shop predicted · Last order 6 days ago</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Weekly staples */}
+        <div style={{ padding: "18px 0 0" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 20px", marginBottom: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, fontFamily: "'DM Sans', sans-serif", color: NAVY }}>
+                Your weekly staples
+              </h2>
+              <span style={{ fontSize: 9, fontWeight: 700, color: "#fff", background: GREEN, borderRadius: 6, padding: "2px 7px", marginLeft: 2 }}>IN CART</span>
+            </div>
+            <button onClick={() => onNavigate("cart")} style={{
+              fontSize: 13, color: GRAY[600], background: "none", border: "none",
+              cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
+              textDecoration: "underline", textUnderlineOffset: 3,
+            }}>Review cart</button>
+          </div>
+          <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "0 20px 4px" }}>
+            {PRODUCTS.staples.map(p => (
+              <ProductCard key={p.id} p={p}
+                badgeText={Math.round(p.confidence * 100) + "% match"}
+                badgeColor={GREEN} badgeBg={GREEN_LIGHT}
+                actionIcon={"\u2713"} onAction={() => {}} />
+            ))}
+          </div>
+        </div>
+
+        {/* Complete your cart */}
+        <div style={{ padding: "20px 0 0" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 20px", marginBottom: 12 }}>
+            <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, fontFamily: "'DM Sans', sans-serif", color: NAVY }}>
+              Complete your cart
+            </h2>
+            <button onClick={() => onNavigate("browse")} style={{
+              fontSize: 13, color: GRAY[600], background: "none", border: "none",
+              cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
+              textDecoration: "underline", textUnderlineOffset: 3,
+            }}>View all</button>
+          </div>
+          <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "0 20px 4px" }}>
+            {PRODUCTS.complete.map(p => {
+              const added = addedItems.has(p.id);
+              return (
+                <ProductCard key={p.id} p={p}
+                  badgeText="Predicted" badgeColor={ORANGE} badgeBg={ORANGE_LIGHT}
+                  actionIcon={added ? "\u2713" : "+"}
+                  onAction={() => onAddItem(p.id)}
+                  borderColor={added ? ORANGE + "40" : GRAY[200]} />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Discover section */}
+        <div style={{ padding: "24px 20px 20px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+            <span style={{ fontSize: 16 }}>{"\u{1F4A1}"}</span>
+            <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, fontFamily: "'DM Sans', sans-serif", color: NAVY }}>You might like</h2>
+          </div>
+          <p style={{ fontSize: 12, color: GRAY[500], margin: "4px 0 14px 0", fontFamily: "'DM Sans', sans-serif" }}>
+            Discovery picks within your usual categories
+          </p>
+          <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 }}>
+            {PRODUCTS.discover.map(p => (
+              <div key={p.id} style={{
+                minWidth: 150, background: GRAY[50], borderRadius: 16,
+                padding: 14, border: "1px solid " + GRAY[200], flexShrink: 0,
+              }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: ORANGE, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 8, fontFamily: "'DM Sans', sans-serif" }}>{p.tag}</div>
+                <div style={{ width: 50, height: 50, borderRadius: 14, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, marginBottom: 10, boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>{p.img}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "'DM Sans', sans-serif", lineHeight: 1.3 }}>{p.name}</div>
+                <div style={{ fontSize: 11, color: GRAY[500], marginTop: 2 }}>{p.size}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, marginTop: 6 }}>AED {p.price.toFixed(2)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+
+    /* ─── BROWSE SCREEN ─── */
+    const BrowseScreen = ({ onAddItem, addedItems }) => {
+      const categories = [
+        { name: "Dairy & Eggs", icon: "\u{1F95B}", count: 12, predicted: 3 },
+        { name: "Beverages", icon: "\u{1F9C3}", count: 8, predicted: 1 },
+        { name: "Bakery", icon: "\u{1FAD3}", count: 6, predicted: 2 },
+        { name: "Produce", icon: "\u{1F96C}", count: 15, predicted: 0, discovery: true },
+        { name: "Household", icon: "\u{1F9F9}", count: 10, predicted: 2 },
+        { name: "Pantry", icon: "\u{1FAD9}", count: 14, predicted: 2 },
+        { name: "Snacks", icon: "\u{1F36A}", count: 9, predicted: 0, discovery: true },
+        { name: "Frozen", icon: "\u{1F9CA}", count: 7, predicted: 0 },
+      ];
+      return (
+        <div style={{ paddingBottom: 100 }}>
+          <div style={{ padding: "16px 20px 12px" }}>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, fontFamily: "'DM Sans', sans-serif", color: NAVY }}>Browse</h1>
+            <p style={{ fontSize: 12, color: GRAY[500], margin: "4px 0 0", fontFamily: "'DM Sans', sans-serif" }}>
+              Categories ranked by your predicted needs
+            </p>
+          </div>
+          <div style={{ padding: "0 20px 16px" }}>
+            <div style={{
+              background: GRAY[100], borderRadius: 14, padding: "12px 16px",
+              display: "flex", alignItems: "center", gap: 10, border: "1px solid " + GRAY[200],
+            }}>
+              <span style={{ fontSize: 16, color: GRAY[400] }}>{"\u{1F50D}"}</span>
+              <span style={{ fontSize: 14, color: GRAY[400], fontFamily: "'DM Sans', sans-serif" }}>Search products...</span>
+            </div>
+          </div>
+          <div style={{
+            margin: "0 20px 16px", padding: "12px 16px",
+            background: "linear-gradient(135deg, " + ORANGE_LIGHT + ", #FFF8F3)",
+            borderRadius: 14, border: "1px solid " + ORANGE + "15",
+            display: "flex", alignItems: "center", gap: 10,
+          }}>
+            <span style={{ fontSize: 22 }}>{"\u{1F3AF}"}</span>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: ORANGE, fontFamily: "'DM Sans', sans-serif" }}>Stock-up mode detected</div>
+              <div style={{ fontSize: 11, color: GRAY[600] }}>Categories ordered by predicted need · Discovery: 30%</div>
+            </div>
+          </div>
+          <div style={{ padding: "0 20px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            {categories.map(c => (
+              <div key={c.name} style={{
+                padding: 16, borderRadius: 16,
+                background: c.discovery ? "linear-gradient(135deg, " + ORANGE_LIGHT + ", #fff)" : GRAY[50],
+                border: "1px solid " + (c.discovery ? ORANGE + "20" : GRAY[200]),
+                position: "relative", cursor: "pointer", transition: "transform 0.15s, box-shadow 0.15s",
+              }}
+                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,0,0,0.08)"; }}
+                onMouseLeave={e => { e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "none"; }}
+              >
+                {c.predicted > 0 && (
+                  <span style={{ position: "absolute", top: 10, right: 10, fontSize: 9, fontWeight: 700, color: GREEN, background: GREEN_LIGHT, borderRadius: 6, padding: "2px 6px" }}>
+                    {c.predicted} predicted
+                  </span>
+                )}
+                {c.discovery && (
+                  <span style={{ position: "absolute", top: 10, right: 10, fontSize: 9, fontWeight: 700, color: ORANGE, background: ORANGE_LIGHT, borderRadius: 6, padding: "2px 6px" }}>
+                    Explore {"\u2728"}
+                  </span>
+                )}
+                <div style={{ fontSize: 32, marginBottom: 8 }}>{c.icon}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, fontFamily: "'DM Sans', sans-serif" }}>{c.name}</div>
+                <div style={{ fontSize: 11, color: GRAY[500], marginTop: 2 }}>{c.count} items</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    /* ─── CART SCREEN ─── */
+    const CartScreen = ({ addedItems }) => {
+      const [optedOut, setOptedOut] = useState(false);
+      const [removedItems, setRemovedItems] = useState(new Set());
+      const allCartItems = [...PRODUCTS.staples, ...PRODUCTS.complete.filter(p => addedItems.has(p.id))];
+      const visibleItems = optedOut
+        ? allCartItems.filter(p => !p.autoAdded && !removedItems.has(p.id))
+        : allCartItems.filter(p => !removedItems.has(p.id));
+      const total = visibleItems.reduce((s, p) => s + p.price, 0);
+
+      return (
+        <div style={{ paddingBottom: 100 }}>
+          <div style={{ padding: "16px 20px 12px" }}>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, fontFamily: "'DM Sans', sans-serif", color: NAVY }}>Your Cart</h1>
+          </div>
+          {!optedOut && (
+            <div style={{
+              margin: "0 20px 16px", padding: "12px 16px",
+              background: GREEN_LIGHT, borderRadius: 14, border: "1px solid " + GREEN + "22",
+              display: "flex", justifyContent: "space-between", alignItems: "center",
+            }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: GREEN, fontFamily: "'DM Sans', sans-serif" }}>
+                  {"\u2728"} Co-Pilot auto-populated 4 items
+                </div>
+                <div style={{ fontSize: 11, color: GRAY[600], marginTop: 2 }}>Based on your weekly purchase pattern</div>
+              </div>
+              <button onClick={() => setOptedOut(true)} style={{
+                fontSize: 11, color: GRAY[500], background: "#fff",
+                border: "1px solid " + GRAY[300], borderRadius: 8,
+                padding: "6px 10px", cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
+              }}>Turn off</button>
+            </div>
+          )}
+          {optedOut && (
+            <div style={{
+              margin: "0 20px 16px", padding: "12px 16px",
+              background: GRAY[100], borderRadius: 14,
+              display: "flex", justifyContent: "space-between", alignItems: "center",
+            }}>
+              <span style={{ fontSize: 12, color: GRAY[500], fontFamily: "'DM Sans', sans-serif" }}>
+                Auto-populate is off for this session
+              </span>
+              <button onClick={() => setOptedOut(false)} style={{
+                fontSize: 11, color: ORANGE, background: ORANGE_LIGHT,
+                border: "none", borderRadius: 8, padding: "6px 10px", cursor: "pointer", fontWeight: 600,
+              }}>Undo</button>
+            </div>
+          )}
+          <div style={{ padding: "0 20px" }}>
+            {visibleItems.map((p, i) => (
+              <div key={p.id} style={{
+                display: "flex", alignItems: "center", gap: 12,
+                padding: "14px 0",
+                borderBottom: i < visibleItems.length - 1 ? "1px solid " + GRAY[200] : "none",
+              }}>
+                <div style={{
+                  width: 48, height: 48, borderRadius: 12, background: GRAY[50],
+                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26,
+                }}>{p.img}</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "'DM Sans', sans-serif" }}>{p.name}</div>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3 }}>
+                    <span style={{ fontSize: 11, color: GRAY[500] }}>{p.size}</span>
+                    {p.autoAdded && (
+                      <span style={{ fontSize: 9, fontWeight: 700, color: GREEN, background: GREEN_LIGHT, borderRadius: 4, padding: "1px 5px" }}>Auto-added</span>
+                    )}
+                    {p.predicted && (
+                      <span style={{ fontSize: 9, fontWeight: 700, color: ORANGE, background: ORANGE_LIGHT, borderRadius: 4, padding: "1px 5px" }}>You added</span>
+                    )}
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>AED {p.price.toFixed(2)}</span>
+                  <button onClick={() => setRemovedItems(prev => new Set([...prev, p.id]))} style={{
+                    width: 26, height: 26, borderRadius: 8, border: "1px solid " + GRAY[300],
+                    background: "#fff", color: GRAY[400], fontSize: 14, cursor: "pointer",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                  }}>{"\u00D7"}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* Feedback */}
+          <div style={{
+            margin: "16px 20px", padding: "14px 16px",
+            background: "linear-gradient(135deg, #F5F3FF, #EDE9FE)",
+            borderRadius: 14, border: "1px solid #DDD6FE",
+          }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "#7C3AED", fontFamily: "'DM Sans', sans-serif", marginBottom: 4 }}>
+              {"\u{1F916}"} Help your Co-Pilot learn
+            </div>
+            <div style={{ fontSize: 11, color: GRAY[600], lineHeight: 1.5 }}>
+              Were these predictions helpful? Your edits help us get better.
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <button style={{ flex: 1, padding: "8px", borderRadius: 8, border: "none", background: "#7C3AED", color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{"\u{1F44D}"} Spot on</button>
+              <button style={{ flex: 1, padding: "8px", borderRadius: 8, border: "1px solid #DDD6FE", background: "#fff", color: "#7C3AED", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{"\u{1F44E}"} Needs work</button>
+            </div>
+          </div>
+          {/* Total */}
+          <div style={{ margin: "16px 20px", padding: "16px", background: GRAY[50], borderRadius: 16, border: "1px solid " + GRAY[200] }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+              <span style={{ fontSize: 13, color: GRAY[600], fontFamily: "'DM Sans', sans-serif" }}>Subtotal ({visibleItems.length} items)</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>AED {total.toFixed(2)}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+              <span style={{ fontSize: 13, color: GRAY[600], fontFamily: "'DM Sans', sans-serif" }}>Delivery</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: GREEN }}>FREE</span>
+            </div>
+            <button style={{
+              width: "100%", padding: "14px", border: "none", borderRadius: 14,
+              background: ORANGE, color: "#fff", fontSize: 16, fontWeight: 700,
+              cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
+              boxShadow: "0 4px 20px " + ORANGE + "40",
+            }}>Checkout · AED {total.toFixed(2)}</button>
+          </div>
+        </div>
+      );
+    };
+
+    /* ─── CO-PILOT SCREEN ─── */
+    const NotifScreen = () => {
+      const notifs = [
+        { time: "Just now", title: "\u{1F3AF} Weekly shop time", body: "Your milk, eggs, and water are likely running low. We've prepped your cart \u2014 tap to review.", type: "restock", action: "Review Cart" },
+        { time: "2 days ago", title: "\u{1F334} Seasonal: Medjool Dates", body: "Fresh harvest dates just arrived \u2014 pairs well with your usual dairy order.", type: "discover", action: "Explore" },
+        { time: "5 days ago", title: "\u2705 Last order insight", body: "You kept 4/4 auto-added items. Co-Pilot confidence improved to 95%.", type: "feedback", action: null },
+        { time: "1 week ago", title: "\u{1F9F9} Household restock", body: "Based on your 3-week cycle, Persil Detergent and Dettol Soap might be running low.", type: "restock", action: "Add to Cart" },
+      ];
+      return (
+        <div style={{ paddingBottom: 100 }}>
+          <div style={{ padding: "16px 20px 8px" }}>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, fontFamily: "'DM Sans', sans-serif", color: NAVY }}>Co-Pilot</h1>
+            <p style={{ fontSize: 12, color: GRAY[500], margin: "4px 0 0", fontFamily: "'DM Sans', sans-serif" }}>Your household intelligence feed</p>
+          </div>
+          <div style={{
+            margin: "12px 20px 20px", padding: "16px",
+            background: "linear-gradient(135deg, " + GREEN_LIGHT + ", #D1FAE5)",
+            borderRadius: 16, border: "1px solid " + GREEN + "22",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: GREEN, textTransform: "uppercase", letterSpacing: 0.8, fontFamily: "'DM Sans', sans-serif" }}>Co-Pilot Accuracy</div>
+                <div style={{ fontSize: 32, fontWeight: 800, color: NAVY, fontFamily: "'DM Sans', sans-serif", marginTop: 4 }}>94.2%</div>
+                <div style={{ fontSize: 11, color: GRAY[600], marginTop: 2 }}>Item retention rate last 30 days</div>
+              </div>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 40 }}>{"\u{1F4CA}"}</div>
+                <div style={{ fontSize: 10, color: GREEN, fontWeight: 600, marginTop: 2 }}>{"\u2191"} 3.1%</div>
+              </div>
+            </div>
+          </div>
+          <div style={{ padding: "0 20px" }}>
+            {notifs.map((n, i) => (
+              <div key={i} style={{
+                padding: "16px", marginBottom: 12, borderRadius: 16,
+                background: i === 0 ? ORANGE_LIGHT : GRAY[50],
+                border: "1px solid " + (i === 0 ? ORANGE + "20" : GRAY[200]),
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: NAVY, fontFamily: "'DM Sans', sans-serif" }}>{n.title}</span>
+                  <span style={{ fontSize: 10, color: GRAY[400] }}>{n.time}</span>
+                </div>
+                <p style={{ fontSize: 12, color: GRAY[600], margin: 0, lineHeight: 1.5, fontFamily: "'DM Sans', sans-serif" }}>{n.body}</p>
+                {n.action && (
+                  <button style={{
+                    marginTop: 10, padding: "8px 16px", borderRadius: 10,
+                    border: "none", fontSize: 12, fontWeight: 700, cursor: "pointer",
+                    background: n.type === "restock" ? ORANGE : ORANGE_LIGHT,
+                    color: n.type === "restock" ? "#fff" : ORANGE,
+                    fontFamily: "'DM Sans', sans-serif",
+                  }}>{n.action}</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    /* ─── MAIN APP ─── */
+    function App() {
+      const [tab, setTab] = useState("home");
+      const [addedItems, setAddedItems] = useState(new Set());
+
+      const handleAddItem = (id) => {
+        setAddedItems(prev => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+      };
+
+      return (
+        <div style={{
+          minHeight: "100vh",
+          background: "linear-gradient(160deg, #F8F6F3 0%, #EDE8E3 40%, #E8E2DC 100%)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          padding: "40px 20px", fontFamily: "'DM Sans', system-ui, sans-serif",
+        }}>
+          <div>
+            <div style={{ textAlign: "center", marginBottom: 32 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: ORANGE, textTransform: "uppercase", letterSpacing: 2, marginBottom: 6 }}>
+                Talabat Grocery
+              </div>
+              <h1 style={{ fontSize: 28, fontWeight: 800, color: NAVY, margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                Household Inventory Co-Pilot
+              </h1>
+              <p style={{ fontSize: 13, color: GRAY[500], marginTop: 6 }}>
+                Intent-aware shopping · Predictive replenishment · Earned discovery
+              </p>
+            </div>
+
+            <PhoneFrame>
+              <div style={{ position: "relative", height: "100%" }}>
+                <div style={{ height: "calc(100% - 80px)", overflowY: "auto" }}>
+                  {tab === "home" && <HomeScreen onNavigate={setTab} onAddItem={handleAddItem} addedItems={addedItems} />}
+                  {tab === "browse" && <BrowseScreen onAddItem={handleAddItem} addedItems={addedItems} />}
+                  {tab === "cart" && <CartScreen addedItems={addedItems} />}
+                  {tab === "notif" && <NotifScreen />}
+                </div>
+                <TabBar active={tab} onTabChange={setTab} />
+              </div>
+            </PhoneFrame>
+
+            <div style={{ display: "flex", gap: 20, justifyContent: "center", marginTop: 24, flexWrap: "wrap" }}>
+              {[
+                { color: GREEN, label: "Auto-populated (high confidence)" },
+                { color: ORANGE, label: "Predicted need" },
+                { color: "#7C3AED", label: "Discovery / Explore" },
+              ].map(l => (
+                <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: 3, background: l.color }} />
+                  <span style={{ fontSize: 11, color: GRAY[500] }}>{l.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
